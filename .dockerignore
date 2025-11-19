@@ -1,0 +1,13 @@
+.git
+node_modules
+build
+coverage
+npm-debug.log
+yarn-error.log
+.eslintcache
+Dockerfile
+docker-compose.yml
+.github
+README.md
+prometheus.yml
+
