@@ -10,7 +10,7 @@ env:
   NODE_VERSION: '18'
   DOCKER_IMAGE: react-devops-app
   DOCKER_USERNAME: bluekayn11
-
+  DOCKER_PASSWORD: dckr_pat_bW3tzN9mDbaFJqJoC-wUy3wxGNU
 jobs:
   test:
     runs-on: ubuntu-latest
