@@ -1,25 +1,35 @@
-import logo from './logo.svg';
+import React, { useState, useEffect } from 'react';
 import './App.css';
 
 function App() {
+  const [count, setCount] = useState(0);
+  const [health, setHealth] = useState('checking...');
+
+  useEffect(() => {
+    // Health check pour monitoring
+    fetch('/health')
+      .then(res => res.json())
+      .then(data => setHealth(data.status))
+      .catch(() => setHealth('error'));
+  }, []);
+
   return (
-    <div className="App">
-      <header className="App-header">
-        <img src={logo} className="App-logo" alt="logo" />
-        <p>
-          Edit <code>src/App.js</code> and save to reload.
-        </p>
-        <a
-          className="App-link"
-          href="https://reactjs.org"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Learn React
-        </a>
-      </header>
-    </div>
+    
+      
+        🚀 DevOps React App
+        Health Status: <span className={health === 'ok' ? 'green' : 'red'}>{health}
+        
+          Counter: {count}
+          <button onClick={() => setCount(count + 1)}>Increment
+          <button onClick={() => setCount(0)}>Reset
+        
+        
+          Version: 1.0.0
+          Environment: {process.env.NODE_ENV}
+        
+      
+    
   );
 }
 
-export default App;
+export default App; 
