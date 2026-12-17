@@ -1,267 +1,170 @@
-# 🚀 React DevOps Project – Docker & CI/CD
+<div align="center">
 
-Application React 18 bâtie pour illustrer un pipeline DevOps complet : code → build → test → release → déploiement → opérations → monitoring. Le projet montre comment passer d’un simple composant React à une image Docker publiée sur Docker Hub et déployée automatiquement via GitHub Actions.
+# React DevOps Project
 
-![Résultat UI](src/assets/Result.png)
+**Projet d’apprentissage DevOps : une application React conteneurisée avec Docker, servie par Nginx et surveillée par Prometheus**
 
----
+![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-multi--stage-2496ED?logo=docker&logoColor=white)
+![Nginx](https://img.shields.io/badge/Nginx-alpine-009639?logo=nginx&logoColor=white)
+![Prometheus](https://img.shields.io/badge/Prometheus-monitoring-E6522C?logo=prometheus&logoColor=white)
+![Docker Hub](https://img.shields.io/badge/Docker_Hub-bluekayn11%2Freact--devops--app-2496ED?logo=docker&logoColor=white)
 
-## 🧱 Architecture & Stack
+<br>
 
-```
-Code → Build → Test → Release → Deploy → Operate → Monitor
-```
+<img src="docs/screenshots/application.jpg" alt="Application React lancée en local" width="80%">
 
-| Étape | Outils | Détails |
-|-------|--------|---------|
-| CODE | React 18, ESLint, Jest | UI compteur + health-check |
-| BUILD | Node 18, Docker multi-stage | Build CRA → Nginx |
-| TEST | Jest, React Testing Library, GitHub Actions | tests unitaires + coverage |
-| RELEASE | Git tags, Docker Hub (`bluekayn11/react-devops-app`) | versionnement et publication |
-| DEPLOY | GitHub Actions, docker/build-push-action | push automatique des images |
-| OPERATE | Docker Compose, Nginx | service web + journaux |
-| MONITOR | Prometheus | métriques /health et container |
-
-Structure :
-```
-react-devops-project/
-├── .github/workflows/ci-cd.yml   # pipeline CI/CD
-├── src/                          # app React + tests
-├── nginx/nginx.conf              # reverse proxy
-├── docker-compose.yml            # app + Prometheus
-├── Dockerfile                    # build multi-stage
-├── prometheus.yml                # scraping targets
-├── src/assets/*.png              # captures d'écran
-└── README.md
-```
+</div>
 
 ---
 
-## ✨ Fonctionnalités principales
-- Compteur interactif (increment/reset) + affichage de l’environnement.
-- Health-check `/health` servi par Nginx pour les probes Docker/Prometheus.
-- Tests automatisés exécutés dans GitHub Actions.
-- Build Docker multi-stage (Node → Nginx) + publication sur Docker Hub.
-- Monitoring léger via Prometheus (`app:80` + métriques Docker).
+## Sommaire
+
+- [Présentation](#présentation)
+- [Chaîne DevOps](#chaîne-devops)
+- [Stack technique](#stack-technique)
+- [Installation et lancement](#installation-et-lancement)
+- [Docker et monitoring](#docker-et-monitoring)
+- [État du dépôt](#état-du-dépôt)
+- [Structure du projet](#structure-du-projet)
+- [Auteur](#auteur)
 
 ---
 
-## 🧪 Tests & Qualité
+## Présentation
+
+L’objectif du projet est de parcourir toutes les étapes d’une chaîne DevOps sur une application React simple : code, build, tests, release, déploiement, exploitation et monitoring. L’interface est volontairement minimale (page de démarrage Create React App) pour se concentrer sur l’outillage.
+
+---
+
+## Chaîne DevOps
+
+```mermaid
+flowchart LR
+    A[Code<br>React 18] --> B[Build<br>Node 18]
+    B --> C[Tests<br>Jest]
+    C --> D[Release<br>image Docker]
+    D --> E[Deploy<br>Docker Hub]
+    E --> F[Operate<br>Nginx + Compose]
+    F --> G[Monitor<br>Prometheus]
+```
+
+| Étape | Outils |
+| --- | --- |
+| Code | React 18, ESLint |
+| Build | Node 18 Alpine, build multi-stage |
+| Tests | Jest, React Testing Library, couverture de code |
+| Release | Image `bluekayn11/react-devops-app` sur Docker Hub |
+| Operate | Nginx Alpine, Docker Compose, volume de logs |
+| Monitor | Prometheus (cibles `app:80` et métriques du démon Docker sur `9323`) |
+
+---
+
+## Stack technique
+
+| Domaine | Outils |
+| --- | --- |
+| Application | React 18, Create React App (`react-scripts` 5), web-vitals |
+| Tests | Jest, React Testing Library, jest-dom |
+| Conteneurs | Docker, Docker Compose |
+| Serveur web | Nginx Alpine avec healthcheck sur `/health` |
+| Monitoring | Prometheus |
+
+---
+
+## Installation et lancement
+
+**Prérequis :** Node.js 18 ou plus récent, npm, et Docker pour la partie conteneurs.
+
 ```bash
-npm install
-npm test
-npm run lint
-```
-![GitHub Actions](src/assets/github.png)
-
----
-
-## 🐳 Build & Docker
-
-### Dockerfile (extrait)
-```dockerfile
-FROM node:18-alpine AS builder
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci --only=production
-COPY . .
-RUN npm run build
-
-FROM nginx:alpine
-COPY --from=builder /app/build /usr/share/nginx/html
-COPY nginx/nginx.conf /etc/nginx/conf.d/default.conf
-HEALTHCHECK --interval=30s --timeout=3s \
-  CMD wget --no-verbose --tries=1 --spider http://localhost/health || exit 1
-EXPOSE 80
-CMD ["nginx", "-g", "daemon off;"]
-```
-
-### Docker Compose
-```yaml
-services:
-  app:
-    build: .
-    container_name: react-devops-app
-    ports:
-      - "3000:80"
-    volumes:
-      - app-logs:/var/log/nginx
-    environment:
-      - NODE_ENV=production
-    restart: unless-stopped
-    networks:
-      - devops-network
-
-  prometheus:
-    image: prom/prometheus:latest
-    container_name: prometheus
-    ports:
-      - "9090:9090"
-    volumes:
-      - ./prometheus.yml:/etc/prometheus/prometheus.yml
-      - prometheus-data:/prometheus
-    networks:
-      - devops-network
-```
-
-![Docker Desktop](src/assets/dockerdesktop.png)
-
----
-
-## ⚙️ CI/CD Pipeline (GitHub Actions)
-```yaml
-env:
-  NODE_VERSION: '18'
-  DOCKER_IMAGE: react-devops-app
-  DOCKER_USERNAME: bluekayn11
-
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-node@v3
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-      - run: npm ci
-      - run: npm test
-      - uses: codecov/codecov-action@v3
-        with:
-          files: ./coverage/lcov.info
-      - run: npm run lint
-
-  build:
-    needs: test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
-      - uses: docker/setup-buildx-action@v2
-      - uses: docker/login-action@v2
-        with:
-          username: ${{ env.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
-      - uses: docker/build-push-action@v4
-        with:
-          context: .
-          push: true
-          tags: |
-            ${{ env.DOCKER_USERNAME }}/${{ env.DOCKER_IMAGE }}:latest
-            ${{ env.DOCKER_USERNAME }}/${{ env.DOCKER_IMAGE }}:${{ github.sha }}
-
-  deploy:
-    needs: build
-    if: github.ref == 'refs/heads/main'
-    steps:
-      - run: echo "Déploiement réalisé (exemple SSH-prod)"
-```
-
-Secrets requis :
-- `DOCKER_USERNAME = bluekayn11`
-- `DOCKER_PASSWORD = <token Docker Hub>`
-
----
-
-## 🚀 Lancer le projet
-
-### 1. Prérequis
-```
-node >= 18
-npm >= 9
-docker >= 20
-docker-compose >= 2
-git
-```
-
-### 2. Mode développeur (npm)
-```bash
-git clone https://github.com/bluekayn11/react-devops-project.git
+git clone https://github.com/JENNAH-IMAD/react-devops-project.git
 cd react-devops-project
 npm install
-npm start            # http://localhost:3000
-npm test             # lancer la suite Jest
+npm start
 ```
 
-### 3. Build & run local via Docker
-```bash
-docker build -t bluekayn11/react-devops-app .
-docker run -d -p 3000:80 --name react-devops-app bluekayn11/react-devops-app
-curl http://localhost:3000/health
-```
+L’application est disponible sur **http://localhost:3000**.
 
-### 4. Stack complète via Docker Compose
-```bash
-docker-compose up -d
-curl http://localhost:3000/health
-curl http://localhost:9090/-/ready
-docker-compose logs -f app
-```
+### Scripts disponibles
 
-### 5. Utiliser directement l’image Docker Hub
+| Commande | Rôle |
+| --- | --- |
+| `npm start` | Serveur de développement |
+| `npm test` | Tests avec couverture (`--coverage --watchAll=false`) |
+| `npm run test:watch` | Tests en mode interactif |
+| `npm run build` | Build de production dans `build/` |
+| `npm run lint` | Analyse ESLint de `src/` |
+| `npm run docker:build` | Construit l’image `react-devops-app` |
+| `npm run docker:run` | Lance l’image sur le port 3000 |
+| `npm run docker:compose` | Démarre l’application et Prometheus |
+
+---
+
+## Docker et monitoring
+
+### Depuis l’image publiée
+
 ```bash
-docker pull bluekayn11/react-devops-app:latest
 docker run -d -p 3000:80 --name react-devops-app bluekayn11/react-devops-app:latest
 ```
-Cela permet de déployer l’application sans cloner le repo.
 
-### 6. Nettoyage complet
+### Build local et stack complète
+
 ```bash
-docker-compose down --volumes
-docker rm -f react-devops-app prometheus 2>/dev/null || true
-docker volume rm react-devops-project_app-logs react-devops-project_prometheus-data 2>/dev/null || true
-docker network rm react-devops-project_devops-network 2>/dev/null || true
+docker compose up -d --build
+```
+
+| Service | URL |
+| --- | --- |
+| Application (Nginx) | http://localhost:3000 |
+| Prometheus | http://localhost:9090 |
+
+La configuration de Prometheus se trouve dans `prometheus.yml` (intervalle de collecte de 15 s).
+
+---
+
+## État du dépôt
+
+Le `Dockerfile` copie `nginx/nginx.conf`, qui n’est pas versionné : `docker build` échoue tant que ce fichier n’est pas ajouté. Un exemple minimal qui sert l’application et répond au healthcheck :
+
+```nginx
+server {
+    listen 80;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    location / {
+        try_files $uri /index.html;
+    }
+
+    location /health {
+        access_log off;
+        return 200 "ok\n";
+    }
+}
+```
+
+Le pipeline GitHub Actions (tests, build et push vers Docker Hub) n’est pas non plus présent dans le dépôt. Le projet [todo-cicd-app](https://github.com/JENNAH-IMAD/todo-cicd-app) contient un workflow complet qui peut servir de base.
+
+---
+
+## Structure du projet
+
+```text
+react-devops-project/
+├── public/              # index.html, manifest, robots.txt
+├── src/
+│   ├── App.js           # Composant principal
+│   ├── App.test.js      # Test unitaire
+│   └── index.js
+├── Dockerfile           # Build Node puis service Nginx
+├── docker-compose.yml   # Application + Prometheus
+├── prometheus.yml       # Cibles de collecte
+└── package.json
 ```
 
 ---
 
-## 🌡️ Monitoring
-- Endpoint `/health` exposé par Nginx (utilisé par Docker HEALTHCHECK).
-- Prometheus scrape `app:80` et `docker` metrics (`prometheus.yml`).
-- Commandes utiles :
-  ```bash
-  docker stats
-  docker-compose logs -f app
-  curl http://localhost:3000/health
-  ```
-- Interface Prometheus : `http://localhost:9090` (URL de requête partagée dans l’app).
+## Auteur
 
----
-
-## 🔄 Workflow DevOps
-1. Création de branche : `git checkout -b feature/xxx`
-2. Développement + tests (npm, Jest, ESLint)
-3. Build Docker local (optionnel) et `docker-compose up`
-4. Commit + push → GitHub Actions (tests + build + push image)
-5. Déploiement (exemple : serveur distant via SSH)
-6. Monitoring & logs via Prometheus / Docker Desktop
-
----
-
-## 📦 Release & Publication sur Docker Hub
-```bash
-git tag -a v1.0.0 -m "Release v1.0.0"
-git push origin v1.0.0
-
-docker build -t bluekayn11/react-devops-app:v1.0.0 .
-docker tag bluekayn11/react-devops-app:v1.0.0 bluekayn11/react-devops-app:latest
-docker push bluekayn11/react-devops-app:v1.0.0
-docker push bluekayn11/react-devops-app:latest
-```
-
----
-
-## 🛠️ Dépannage rapide
-- Build npm échoue (`web-vitals`) → `npm install web-vitals --save`.
-- Port déjà utilisé → `docker rm -f react-devops-app` puis relancer.
-- Container ne démarre pas → `docker-compose logs app`.
-- Nettoyage complet → section “Nettoyage” ci-dessus.
-
----
-
-## 📚 Ressources
-- [React Documentation](https://react.dev/)
-- [Docker Documentation](https://docs.docker.com/)
-- [GitHub Actions](https://docs.github.com/en/actions)
-- [Prometheus](https://prometheus.io/docs/introduction/overview/)
-
-Créé avec ❤️ pour apprendre et pratiquer DevOps. Bonne exploration !
+**Imad Jennah** · [GitHub](https://github.com/JENNAH-IMAD) · [LinkedIn](https://www.linkedin.com/in/imad-jennah/)
